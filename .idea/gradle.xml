@@ -23,6 +23,7 @@
             <option value="$PROJECT_DIR$/ch03-producer" />
             <option value="$PROJECT_DIR$/ch04-consumer" />
             <option value="$PROJECT_DIR$/ch05-admin" />
+            <option value="$PROJECT_DIR$/ch08-exactly-once" />
             <option value="$PROJECT_DIR$/common" />
           </set>
         </option>
