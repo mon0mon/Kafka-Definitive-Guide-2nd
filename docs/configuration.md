@@ -14,6 +14,7 @@ Kafka: The Definitive Guide 2nd Edition을 코드로 따라가기 위한 학습 
 | kafka-avro-serializer | 8.4.0 (Confluent Platform, Kafka 4.4) | `gradle/libs.versions.toml`, `kotlin-library.conventions` |
 | avro4k | 2.13.0 (`io.github.avro-kotlin`, `avro4k-confluent-kafka-serializer`, Kotlin serialization) | `ch03-producer`만. `src/main/avro/*.avsc` → Kotlin 클래스 |
 | Schema Registry | `confluentinc/cp-schema-registry:8.4.0` | `docker/compose-*.yml` |
+| Kafka Connect | `apache/kafka:4.4.0` distributed, REST `8083` | `docker/compose-connect.yml`. `composeUp`이 싱글 스택과 함께 기동 |
 | 로깅 | kotlin-logging 8.0.4 + Logback 1.5.21 | `gradle/libs.versions.toml`, `common/.../logback.xml` |
 | 브로커 이미지 | `apache/kafka:4.4.0` (KRaft) | `docker/compose-*.yml` |
 | Kafka UI | `ghcr.io/kafbat/kafka-ui:v1.5.0` | `docker/compose-*.yml` |
@@ -30,8 +31,13 @@ Kafka: The Definitive Guide 2nd Edition을 코드로 따라가기 위한 학습 
 ├── buildSrc/                      공통 Gradle 컨벤션
 ├── common/                        bootstrap, producer Properties
 ├── ch03-producer/                 3장 Producer. 절마다 Book / Current
+├── ch09-connect/                  9.3 Connect. Gradle 태스크가 scripts/ 를 실행
 ├── docker/
 │   ├── compose-single.yml         KRaft 1노드 + Schema Registry + UI
+│   ├── compose-connect.yml        싱글 스택에 붙는 Kafka Connect (8083)
+│   ├── ch09/
+│   │   └── compose-ch09-mysql-elasticsearch.yml
+│   │                              9.3.3 MySQL + Elasticsearch. kdg Gradle 밖
 │   └── compose-cluster.yml        3 컨트롤러 + 3 브로커 + Schema Registry + UI
 ├── gradle/libs.versions.toml
 ├── docs/configuration.md          이 문서
@@ -55,6 +61,7 @@ include("ch03-producer")
 | 루트 | `com.avast.gradle.docker-compose` | `composeUp` / `clusterComposeUp` |
 | `common` | `kotlin-library.conventions` | 라이브러리. Kafka 주소와 기본 Properties |
 | `ch03-producer` | `chapter.conventions` | `application` + Compose 연동 |
+| `ch09-connect` | 없음 | 9.3 Connect 스크립트 태스크. Kotlin `run` 없음 |
 
 저장소는 `settings.gradle.kts`의 `dependencyResolutionManagement`만 사용합니다. (`FAIL_ON_PROJECT_REPOS`)
 
@@ -213,15 +220,15 @@ gradlew.bat :ch03-producer:runS08Current
 
 | | 싱글 | 클러스터 |
 |---|------|----------|
-| 파일 | `docker/compose-single.yml` | `docker/compose-cluster.yml` |
+| 파일 | `docker/compose-single.yml` + `docker/compose-connect.yml` | `docker/compose-cluster.yml` |
 | Compose 프로젝트 | `kdg` | `kdg-cluster` |
 | 태스크 | `composeUp` / `composeDownForced` | `clusterComposeUp` / `clusterComposeDownForced` |
 | 브로커 역할 | broker+controller 1노드 | controller 3 + broker 3 |
-| 호스트 포트 | 9092 | 19092, 19093, 19094 |
+| 호스트 포트 | 9092, Connect 8083 | 19092, 19093, 19094 |
 | Schema Registry | http://localhost:8081 | http://localhost:18081 |
 | UI 포트 | 9080 | 19080 |
-| 컨테이너 | `kdg-single-kafka`, `kdg-single-schema-registry`, `kdg-single-ui` | `kdg-cluster-controller*`, `kdg-cluster-broker*`, `kdg-cluster-schema-registry`, `kdg-cluster-ui` |
-| 볼륨 | named volume `kdg-single-data` | named volume `kdg-cluster-*` |
+| 컨테이너 | `kdg-single-kafka`, `kdg-single-schema-registry`, `kdg-single-ui`, `kdg-single-connect` | `kdg-cluster-controller*`, `kdg-cluster-broker*`, `kdg-cluster-schema-registry`, `kdg-cluster-ui` |
+| 볼륨 | named volume `kdg-single-data`, `kdg-connect-plugins` | named volume `kdg-cluster-*` |
 
 공통 동작:
 
@@ -234,6 +241,28 @@ gradlew.bat :ch03-producer:runS08Current
 싱글과 클러스터는 호스트 포트가 달라서 동시에 떠 있어도 됩니다.
 
 `composeDown`은 `stopContainers = false`라서 컨테이너를 안 내립니다. 정리는 `composeDownForced` / `clusterComposeDownForced`를 씁니다.
+
+Connect 는 싱글 `composeUp`에 포함됩니다. REST는 http://localhost:8083 입니다. 워커 설정은 `docker/connect/connect-distributed.properties`이고, JDBC 10.9.10과 Elasticsearch Sink 15.1.5는 첫 기동 때 `docker/connect/start-connect.sh`가 받아 `kdg-connect-plugins` 볼륨에 둡니다. MySQL Connector/J 8.4.0도 그 볼륨의 JDBC `lib`에 둡니다.
+
+9.3.3의 MySQL 8.4와 Elasticsearch 8.19는 `docker/ch09/compose-ch09-mysql-elasticsearch.yml`입니다. Compose 프로젝트 이름은 `kdg-ch09-external`이고 Gradle `composeUp`은 이 파일을 올리지 않습니다. `:ch09-connect:s933MysqlToElasticsearch`가 이 파일을 올립니다. 네트워크만 `kdg_default`를 공유합니다. 호스트 포트는 MySQL `13306`, Elasticsearch `9200`입니다. Elasticsearch 보안은 꺼 두어서 책의 `curl http://localhost:9200/`이 그대로 됩니다.
+
+태스크는 모듈 `:ch09-connect`에 있습니다. `chapter.conventions`를 쓰지 않습니다. Kotlin 예제가 없고, 책의 curl을 스크립트로 실행하기 때문입니다. Connect가 필요한 태스크는 `:composeUp`에 의존합니다.
+
+| 태스크 | 책 | 하는 일 |
+|--------|----|---------|
+| `:ch09-connect:s932FileSourceSink` | 9.3.1 실행하기, 9.3.2 파일 소스와 파일 싱크 | 워커 `GET /`와 플러그인 목록을 본 뒤, `server.properties`를 `kafka-config-topic`에 넣고 `copy-of-server-properties`로 다시 씁니다. 싱크 커넥터는 삭제합니다. |
+| `:ch09-connect:s933MysqlToElasticsearch` | 9.3.3 MySQL에서 Elasticsearch로 | 별도 Compose로 MySQL·Elasticsearch를 올리고, `login` 테이블을 JDBC 소스로 `mysql.login`에 넣은 다음 Elasticsearch 인덱스로 적재합니다. `nnarkede` 검색까지 확인합니다. |
+| `:ch09-connect:s933Down` | 9.3.3 정리 | MySQL과 Elasticsearch만 내립니다. kdg와 볼륨은 유지합니다. |
+
+9.3.4 개별 메시지 변환과 9.3.5는 태스크가 없습니다.
+
+```bat
+gradlew.bat :ch09-connect:s932FileSourceSink
+gradlew.bat :ch09-connect:s933MysqlToElasticsearch
+gradlew.bat :ch09-connect:s933Down
+```
+
+파일 커넥터의 `config/server.properties`는 워커 작업 디렉터리 `/tmp/connect-work`에 있는 브로커 설정 사본입니다. JDBC URL의 호스트는 책의 `127.0.0.1` 대신 Compose 서비스 `mysql`이고, Elasticsearch URL은 `http://elasticsearch:9200`입니다. 책의 `type.name`은 커넥터 11에서 빠졌습니다. 콘솔 컨슈머의 `--new`는 없습니다.
 
 ## 실행 흐름
 
@@ -296,7 +325,7 @@ application {
 3. `ch04-consumer/src/main/kotlin/xyz/mon0mon/ch04/...`에 `main` 작성
 4. `./gradlew :ch04-consumer:run`
 
-Streams, Connect, 보안 등 추가 의존성과 compose overlay는 그 챕터에서만 붙입니다.
+Streams, 보안 등 그 밖의 추가 의존성은 그 챕터에서만 붙입니다. Connect 스크립트 모듈은 `:ch09-connect`이고, 9.3.3 외부 저장소는 위 Docker Compose 절을 봅니다.
 
 ## IntelliJ
 

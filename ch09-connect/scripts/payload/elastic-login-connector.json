@@ -1,0 +1,1 @@
+{"name":"elastic-login-connector","config":{"connector.class":"ElasticsearchSinkConnector","connection.url":"http://elasticsearch:9200","topics":"mysql.login","key.ignore":"true"}}

@@ -60,7 +60,10 @@ gradlew.bat composeDownForced
 |------|------|
 | `common` | bootstrap 주소, producer 기본 Properties |
 | `ch03-producer` | 3장 Producer. 절마다 `Book*` / `Current*` |
+| `ch09-connect` | 9.3 Connect. `s932FileSourceSink`, `s933MysqlToElasticsearch`, `s933Down` |
 | `docker/compose-single.yml` | KRaft 1노드 + Schema Registry + UI (9092 / 8081 / 9080) |
+| `docker/compose-connect.yml` | 싱글 스택 Kafka Connect (8083). `composeUp`에 포함 |
+| `docker/ch09/compose-ch09-mysql-elasticsearch.yml` | 9.3.3 MySQL + Elasticsearch. `kdg` Gradle 밖. `:ch09-connect:s933MysqlToElasticsearch`가 기동 |
 | `docker/compose-cluster.yml` | 3브로커 + Schema Registry + UI (19092–19094 / 18081 / 19080) |
 | `buildSrc` | 챕터/라이브러리 convention |
 
@@ -87,6 +90,24 @@ chapter {
 | UI | http://localhost:9080 | http://localhost:19080 |
 
 `run`이 선택한 Compose를 올리고 `-Dkafka.bootstrap.servers`, `-Dkafka.schema.registry.url`을 넣습니다. 예제는 `KafkaSettings.bootstrapServers()`와 `KafkaSettings.schemaRegistryUrl()`로 그 값을 읽습니다.
+
+## 9.3 Kafka Connect
+
+모듈 `:ch09-connect`입니다. `composeUp`이 브로커와 Connect를 함께 올리고, 아래 태스크가 책의 curl을 실행합니다.
+
+| 태스크 | 책 | 하는 일 |
+|--------|----|---------|
+| `:ch09-connect:s932FileSourceSink` | 9.3.1, 9.3.2 | 워커 REST를 확인하고, `server.properties`를 토픽에 넣은 뒤 파일로 다시 씁니다. |
+| `:ch09-connect:s933MysqlToElasticsearch` | 9.3.3 | MySQL `login`을 Kafka로 읽고 Elasticsearch `mysql.login`에 넣습니다. MySQL과 Elasticsearch는 별도 Compose입니다. |
+| `:ch09-connect:s933Down` | 9.3.3 정리 | 그 MySQL과 Elasticsearch만 내립니다. |
+
+9.3.4 개별 메시지 변환은 아직 없습니다. Connect REST는 http://localhost:8083 입니다.
+
+```bat
+gradlew.bat :ch09-connect:s932FileSourceSink
+gradlew.bat :ch09-connect:s933MysqlToElasticsearch
+gradlew.bat :ch09-connect:s933Down
+```
 
 ## 새 챕터
 
