@@ -1,0 +1,57 @@
+# 책 9.3.3 MySQL -> Elasticsearch.
+# kdg Gradle Compose(composeUp)와 프로젝트 이름이 다르다.
+# 브로커 네트워크 kdg_default 에만 붙어서 Connect 워커가 mysql, elasticsearch 로 접속한다.
+name: kdg-ch09-external
+
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: kdg-ch09-mysql
+    ports:
+      # 호스트 3306은 로컬 MySQL과 겹칠 수 있다. Connect는 네트워크 안 3306을 쓴다.
+      - "13306:3306"
+    environment:
+      MYSQL_ALLOW_EMPTY_PASSWORD: "yes"
+      MYSQL_ROOT_HOST: "%"
+      MYSQL_DATABASE: test
+    volumes:
+      - kdg-ch09-mysql:/var/lib/mysql
+      - ./mysql/init.sql:/docker-entrypoint-initdb.d/01-login.sql:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "--silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    networks:
+      - kdg
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.19.0
+    container_name: kdg-ch09-elasticsearch
+    ports:
+      - "9200:9200"
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "false"
+      xpack.security.http.ssl.enabled: "false"
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    volumes:
+      - kdg-ch09-elasticsearch:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:9200 >/dev/null"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+    networks:
+      - kdg
+
+networks:
+  kdg:
+    external: true
+    name: kdg_default
+
+volumes:
+  kdg-ch09-mysql:
+  kdg-ch09-elasticsearch:
