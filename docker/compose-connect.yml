@@ -1,0 +1,25 @@
+services:
+  connect:
+    image: apache/kafka:4.4.0
+    container_name: kdg-single-connect
+    hostname: connect
+    user: root
+    entrypoint: ["/bin/bash", "/opt/kafka/start-connect.sh"]
+    ports:
+      - "8083:8083"
+    volumes:
+      - ./connect/connect-distributed.properties:/opt/kafka/config/kdg-connect-distributed.properties:ro
+      - ./connect/start-connect.sh:/opt/kafka/start-connect.sh:ro
+      - kdg-connect-plugins:/opt/connect-plugins
+    depends_on:
+      kafka:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://127.0.0.1:8083/ >/dev/null"]
+      interval: 5s
+      timeout: 10s
+      retries: 24
+      start_period: 180s
+
+volumes:
+  kdg-connect-plugins:

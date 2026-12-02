@@ -3,7 +3,7 @@ plugins {
 }
 
 dockerCompose {
-    useComposeFiles.set(listOf("docker/compose-single.yml"))
+    useComposeFiles.set(listOf("docker/compose-single.yml", "docker/compose-connect.yml"))
     setProjectName("kdg")
     stopContainers.set(false)
     removeVolumes.set(false)
